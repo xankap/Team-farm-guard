@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TaskFlow — To-Do List Web App</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- AUTH VIEW -->
+  <main id="auth-view" class="auth-container hidden">
+    <div class="auth-card">
+      <h1>TaskFlow</h1>
+      <p class="subtitle">Simple, focused task lists across all your devices.</p>
+
+      <div class="auth-tabs" role="tablist">
+        <button id="tab-login" class="tab active" type="button" role="tab" aria-selected="true">Log In</button>
+        <button id="tab-signup" class="tab" type="button" role="tab" aria-selected="false">Sign Up</button>
+      </div>
+
+      <form id="auth-form" novalidate>
+        <label for="auth-email">Email or Username</label>
+        <input id="auth-email" type="text" autocomplete="username" placeholder="you@example.com" required />
+
+        <label for="auth-password">Password</label>
+        <input id="auth-password" type="password" autocomplete="current-password" placeholder="Enter your password" required />
+
+        <p id="auth-error" class="error-msg hidden" role="alert"></p>
+
+        <button id="auth-submit" type="submit" class="btn-primary full-width">Log In</button>
+      </form>
+    </div>
+  </main>
+
+  <!-- APP VIEW -->
+  <div id="app-view" class="app-layout hidden">
+    <header class="topbar">
+      <div class="brand">TaskFlow</div>
+      <div class="user-controls">
+        <span id="current-user-email" class="user-badge"></span>
+        <button id="logout-btn" class="btn-secondary" type="button">Log Out</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <!-- Sidebar containing the user's lists also with the ability to add more lists into that sidebar-->
+      <aside class="sidebar">
+        <div class="sidebar-header">
+          <h2>My Lists</h2>
+        </div>
+
+        <form id="new-list-form" class="inline-form">
+          <input id="new-list-input" type="text" placeholder="New list name..." maxlength="60" aria-label="New list name" />
+          <button type="submit" class="btn-primary">Add</button>
+        </form>
+
+        <ul id="lists-container" class="lists-nav"></ul>
+      </aside>
+
+      <!-- Main Panel -->
+      <section class="main-panel">
+        <div id="empty-state" class="empty-state">
+          <h2>No list selected</h2>
+          <p>Create a list on the left or pick an existing one to get started.</p>
+        </div>
+
+        <div id="list-detail" class="hidden">
+          <div class="list-header">
+            <div class="list-title-group">
+              <h2 id="active-list-title"></h2>
+              <span id="active-list-open-count" class="pill">0 open</span>
+            </div>
+            <div class="list-actions">
+              <button id="rename-list-btn" class="btn-secondary" type="button">Rename</button>
+              <button id="delete-list-btn" class="btn-danger" type="button">Delete List</button>
+            </div>
+          </div>
+
+          <form id="new-item-form" class="inline-form">
+            <input id="new-item-input" type="text" placeholder="Add a new item..." maxlength="200" aria-label="New item text" />
+            <button type="submit" class="btn-primary">Add Item</button>
+          </form>
+
+          <p id="app-error" class="error-msg hidden" role="alert"></p>
+
+          <ul id="items-container" class="items-list"></ul>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Confirmation Message/modal for Deleting a List -->
+  <dialog id="confirm-dialog" class="modal">
+    <form method="dialog" class="modal-card">
+      <h3>Delete List?</h3>
+      <p id="confirm-message">Are you sure you want to delete this list and all its items?</p>
+      <div class="modal-actions">
+        <button value="cancel" class="btn-secondary">Cancel</button>
+        <button value="confirm" class="btn-danger">Delete</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
