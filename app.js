@@ -1,3 +1,10 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const SUPABASE_URL = "https://gozfuymnaxbcqmmpqiwc.supabase.co/rest/v1/";
+const SUPABASE_ANON_KEY = "sb_publishable_eVdM2m-dIjMkLFUkaWSJeg_dgCjBf_n";
+
+const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
 const authView = document.getElementById("auth-view");
 const appView = document.getElementById("app-view");
 
@@ -32,7 +39,7 @@ const confirmDialog = document.getElementById("confirm-dialog");
 const confirmMessage = document.getElementById("confirm-message");
 
 let authMode = "login";
-let currentUser = "";
+let currentUser = null;
 let lists = [];
 let activeListId = null;
 
@@ -58,14 +65,16 @@ function setAuthMode(mode) {
   authPassword.autocomplete = isLogin ? "current-password" : "new-password";
 }
 
-function setView(authenticated, email = "") {
-  currentUser = authenticated ? email : "";
-  currentUserEmail.textContent = currentUser;
+function setView(user) {
+  currentUser = user;
+  currentUserEmail.textContent = user?.email ?? "";
+  const authenticated = Boolean(user);
   authView.classList.toggle("hidden", authenticated);
   appView.classList.toggle("hidden", !authenticated);
   if (!authenticated) {
     lists = [];
     activeListId = null;
+    clearError(appError);
     authForm.reset();
     clearError(authError);
     setAuthMode("login");
@@ -86,6 +95,60 @@ function confirmDelete(message) {
       { once: true }
     );
   });
+}
+
+async function loadListsAndItems() {
+  clearError(appError);
+
+  const { data: listRows, error: listError } = await supabase
+    .from("List")
+    .select("id, name, User_Id")
+    .order("id", { ascending: true });
+
+  if (listError) {
+    showError(appError, listError.message);
+    return;
+  }
+
+  const listIds = (listRows ?? []).map((row) => row.id);
+  let itemRows = [];
+
+  if (listIds.length > 0) {
+    const { data, error: itemError } = await supabase
+      .from("items")
+      .select("id, text, is_done, List_Id")
+      .in("List_Id", listIds)
+      .order("id", { ascending: true });
+
+    if (itemError) {
+      showError(appError, itemError.message);
+      return;
+    }
+    itemRows = data ?? [];
+  }
+
+  const itemsByList = new Map();
+  for (const row of itemRows) {
+    const bucket = itemsByList.get(row.List_Id) ?? [];
+    bucket.push({
+      id: row.id,
+      text: row.text,
+      done: Boolean(row.is_done),
+    });
+    itemsByList.set(row.List_Id, bucket);
+  }
+
+  lists = (listRows ?? []).map((row) => ({
+    id: row.id,
+    name: row.name,
+    items: itemsByList.get(row.id) ?? [],
+  }));
+
+  if (!lists.some((l) => l.id === activeListId)) {
+    activeListId = lists[0]?.id ?? null;
+  }
+
+  render();
 }
 
 function renderLists() {
@@ -141,8 +204,21 @@ function renderActiveList() {
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";
     checkbox.checked = item.done;
-    checkbox.addEventListener("change", () => {
-      item.done = checkbox.checked;
+    checkbox.addEventListener("change", async () => {
+      const nextDone = checkbox.checked;
+      const { error } = await supabase
+        .from("items")
+        .update({ is_done: nextDone })
+        .eq("id", item.id);
+
+      if (error) {
+        showError(appError, error.message);
+        checkbox.checked = item.done;
+        return;
+      }
+
+      clearError(appError);
+      item.done = nextDone;
       render();
     });
 
@@ -159,7 +235,7 @@ function renderActiveList() {
     editBtn.type = "button";
     editBtn.className = "btn-secondary icon-btn";
     editBtn.textContent = "Edit";
-    editBtn.addEventListener("click", () => {
+    editBtn.addEventListener("click", async () => {
       const updated = prompt("Edit item:", item.text);
       if (updated === null) return;
       const trimmed = updated.trim();
@@ -167,6 +243,17 @@ function renderActiveList() {
         showError(appError, "Item text cannot be empty.");
         return;
       }
+
+      const { error } = await supabase
+        .from("items")
+        .update({ text: trimmed })
+        .eq("id", item.id);
+
+      if (error) {
+        showError(appError, error.message);
+        return;
+      }
+
       clearError(appError);
       item.text = trimmed;
       renderActiveList();
@@ -176,7 +263,14 @@ function renderActiveList() {
     deleteBtn.type = "button";
     deleteBtn.className = "btn-danger icon-btn";
     deleteBtn.textContent = "Delete";
-    deleteBtn.addEventListener("click", () => {
+    deleteBtn.addEventListener("click", async () => {
+      const { error } = await supabase.from("items").delete().eq("id", item.id);
+      if (error) {
+        showError(appError, error.message);
+        return;
+      }
+
+      clearError(appError);
       activeList.items = activeList.items.filter((i) => i.id !== item.id);
       render();
     });
@@ -195,37 +289,69 @@ function render() {
 tabLogin.addEventListener("click", () => setAuthMode("login"));
 tabSignup.addEventListener("click", () => setAuthMode("signup"));
 
-authForm.addEventListener("submit", (e) => {
+authForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   clearError(authError);
+
   const email = authEmail.value.trim();
   const password = authPassword.value;
   if (!email || !password) {
-    showError(authError, "Please enter both email/username and password.");
+    showError(authError, "Please enter both email and password.");
     return;
   }
-  setView(true, email);
-  render();
+
+  authSubmit.disabled = true;
+  try {
+    if (authMode === "login") {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) showError(authError, error.message);
+    } else {
+      const { data, error } = await supabase.auth.signUp({ email, password });
+      if (error) {
+        showError(authError, error.message);
+      } else if (!data.session) {
+        showError(authError, "Check your email to confirm your account, then log in.");
+      }
+    }
+  } finally {
+    authSubmit.disabled = false;
+  }
 });
 
-logoutBtn.addEventListener("click", () => setView(false));
+logoutBtn.addEventListener("click", async () => {
+  const { error } = await supabase.auth.signOut();
+  if (error) showError(appError, error.message);
+});
 
-newListForm.addEventListener("submit", (e) => {
+newListForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   clearError(appError);
+  if (!currentUser) return;
+
   const name = newListInput.value.trim();
   if (!name) {
     showError(appError, "Please enter a list name.");
     return;
   }
-  const newList = { id: crypto.randomUUID(), name, items: [] };
-  lists.push(newList);
-  activeListId = newList.id;
+
+  const { data, error } = await supabase
+    .from("List")
+    .insert({ name, User_Id: currentUser.id })
+    .select("id, name, User_Id")
+    .single();
+
+  if (error) {
+    showError(appError, error.message);
+    return;
+  }
+
+  lists.push({ id: data.id, name: data.name, items: [] });
+  activeListId = data.id;
   newListInput.value = "";
   render();
 });
 
-renameListBtn.addEventListener("click", () => {
+renameListBtn.addEventListener("click", async () => {
   const activeList = getActiveList();
   if (!activeList) return;
   const updated = prompt("Rename list:", activeList.name);
@@ -235,6 +361,17 @@ renameListBtn.addEventListener("click", () => {
     showError(appError, "List name cannot be empty.");
     return;
   }
+
+  const { error } = await supabase
+    .from("List")
+    .update({ name: trimmed })
+    .eq("id", activeList.id);
+
+  if (error) {
+    showError(appError, error.message);
+    return;
+  }
+
   clearError(appError);
   activeList.name = trimmed;
   render();
@@ -247,25 +384,67 @@ deleteListBtn.addEventListener("click", async () => {
     `Are you sure you want to delete "${activeList.name}" and all its items?`
   );
   if (!confirmed) return;
+
+  const { error } = await supabase.from("List").delete().eq("id", activeList.id);
+  if (error) {
+    showError(appError, error.message);
+    return;
+  }
+
   lists = lists.filter((list) => list.id !== activeList.id);
   activeListId = lists[0]?.id ?? null;
   clearError(appError);
   render();
 });
 
-newItemForm.addEventListener("submit", (e) => {
+newItemForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   clearError(appError);
   const activeList = getActiveList();
   if (!activeList) return;
+
   const text = newItemInput.value.trim();
   if (!text) {
     showError(appError, "Please enter an item.");
     return;
   }
-  activeList.items.push({ id: crypto.randomUUID(), text, done: false });
+
+  const { data, error } = await supabase
+    .from("items")
+    .insert({ text, is_done: false, List_Id: activeList.id })
+    .select("id, text, is_done, List_Id")
+    .single();
+
+  if (error) {
+    showError(appError, error.message);
+    return;
+  }
+
+  activeList.items.push({
+    id: data.id,
+    text: data.text,
+    done: Boolean(data.is_done),
+  });
   newItemInput.value = "";
   render();
 });
 
-setView(false);
+supabase.auth.onAuthStateChange(async (_event, session) => {
+  const user = session?.user ?? null;
+  setView(user);
+  if (user) {
+    await loadListsAndItems();
+  } else {
+    render();
+  }
+});
+
+const {
+  data: { session },
+} = await supabase.auth.getSession();
+setView(session?.user ?? null);
+if (session?.user) {
+  await loadListsAndItems();
+} else {
+  render();
+}
