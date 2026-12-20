@@ -115,7 +115,7 @@ async function loadListsAndItems() {
 
   if (listIds.length > 0) {
     const { data, error: itemError } = await supabase
-      .from("items")
+      .from("Items")
       .select("id, text, is_done, List_Id")
       .in("List_Id", listIds)
       .order("id", { ascending: true });
@@ -207,7 +207,7 @@ function renderActiveList() {
     checkbox.addEventListener("change", async () => {
       const nextDone = checkbox.checked;
       const { error } = await supabase
-        .from("items")
+        .from("Items")
         .update({ is_done: nextDone })
         .eq("id", item.id);
 
@@ -245,7 +245,7 @@ function renderActiveList() {
       }
 
       const { error } = await supabase
-        .from("items")
+        .from("Items")
         .update({ text: trimmed })
         .eq("id", item.id);
 
@@ -264,7 +264,7 @@ function renderActiveList() {
     deleteBtn.className = "btn-danger icon-btn";
     deleteBtn.textContent = "Delete";
     deleteBtn.addEventListener("click", async () => {
-      const { error } = await supabase.from("items").delete().eq("id", item.id);
+      const { error } = await supabase.from("Items").delete().eq("id", item.id);
       if (error) {
         showError(appError, error.message);
         return;
@@ -410,7 +410,7 @@ newItemForm.addEventListener("submit", async (e) => {
   }
 
   const { data, error } = await supabase
-    .from("items")
+    .from("Items")
     .insert({ text, is_done: false, List_Id: activeList.id })
     .select("id, text, is_done, List_Id")
     .single();
