@@ -208,7 +208,7 @@ function renderActiveList() {
       const nextDone = checkbox.checked;
       const { error } = await supabase
         .from("Items")
-        .update({ is_done: nextDone })
+        .update({ Is_done: nextDone })
         .eq("id", item.id);
 
       if (error) {
