@@ -412,7 +412,7 @@ newItemForm.addEventListener("submit", async (e) => {
   const { data, error } = await supabase
     .from("Items")
     .insert({ text, Is_done: false, List_Id: activeList.id })
-    .select("id, text, Is_done, List_Id")
+    .select("id, Text, Is_done, List_Id")
     .single();
 
   if (error) {
