@@ -345,7 +345,7 @@ newListForm.addEventListener("submit", async (e) => {
     return;
   }
 
-  lists.push({ id: data.id, Name: data.name, items: [] });
+  lists.push({ id: data.id, Name: data.Name, items: [] });
   activeListId = data.id;
   newListInput.value = "";
   render();
@@ -354,7 +354,7 @@ newListForm.addEventListener("submit", async (e) => {
 renameListBtn.addEventListener("click", async () => {
   const activeList = getActiveList();
   if (!activeList) return;
-  const updated = prompt("Rename list:", activeList.name);
+  const updated = prompt("Rename list:", activeList.Name);
   if (updated === null) return;
   const trimmed = updated.trim();
   if (!trimmed) {
@@ -411,7 +411,7 @@ newItemForm.addEventListener("submit", async (e) => {
 
   const { data, error } = await supabase
     .from("Items")
-    .insert({ text, Is_done: false, List_Id: activeList.id })
+    .insert({ Text: text, Is_done: false, List_Id: activeList.id })
     .select("id, Text, Is_done, List_Id")
     .single();
 
@@ -422,8 +422,8 @@ newItemForm.addEventListener("submit", async (e) => {
 
   activeList.items.push({
     id: data.id,
-    text: data.text,
-    done: Boolean(data.is_done),
+    text: data.Text,
+    done: Boolean(data.Is_done),
   });
   newItemInput.value = "";
   render();
