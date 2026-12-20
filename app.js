@@ -102,7 +102,7 @@ async function loadListsAndItems() {
 
   const { data: listRows, error: listError } = await supabase
     .from("List")
-    .select("id, name, User_Id")
+    .select("id, Name, User_ID")
     .order("id", { ascending: true });
 
   if (listError) {
@@ -140,7 +140,7 @@ async function loadListsAndItems() {
 
   lists = (listRows ?? []).map((row) => ({
     id: row.id,
-    name: row.name,
+    name: row.Name,
     items: itemsByList.get(row.id) ?? [],
   }));
 
@@ -336,8 +336,8 @@ newListForm.addEventListener("submit", async (e) => {
 
   const { data, error } = await supabase
     .from("List")
-    .insert({ name, User_Id: currentUser.id })
-    .select("id, name, User_Id")
+    .insert({ Name: name, User_ID: currentUser.id })
+    .select("id, Name, User_ID")
     .single();
 
   if (error) {
@@ -345,7 +345,7 @@ newListForm.addEventListener("submit", async (e) => {
     return;
   }
 
-  lists.push({ id: data.id, name: data.name, items: [] });
+  lists.push({ id: data.id, Name: data.name, items: [] });
   activeListId = data.id;
   newListInput.value = "";
   render();
@@ -364,7 +364,7 @@ renameListBtn.addEventListener("click", async () => {
 
   const { error } = await supabase
     .from("List")
-    .update({ name: trimmed })
+    .update({ Name: trimmed })
     .eq("id", activeList.id);
 
   if (error) {
