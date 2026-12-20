@@ -116,7 +116,7 @@ async function loadListsAndItems() {
   if (listIds.length > 0) {
     const { data, error: itemError } = await supabase
       .from("Items")
-      .select("id, text, is_done, List_Id")
+      .select("id, Text, Is_done, List_Id")
       .in("List_Id", listIds)
       .order("id", { ascending: true });
 
@@ -132,8 +132,8 @@ async function loadListsAndItems() {
     const bucket = itemsByList.get(row.List_Id) ?? [];
     bucket.push({
       id: row.id,
-      text: row.text,
-      done: Boolean(row.is_done),
+      text: row.Text,
+      done: Boolean(row.Is_done),
     });
     itemsByList.set(row.List_Id, bucket);
   }
